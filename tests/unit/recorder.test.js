@@ -21,7 +21,7 @@ function setup({ mp4 = true } = {}) {
     addEventListener: (t, f) => { listeners[t] = f; },
     removeEventListener: t => { delete listeners[t]; },
   };
-  const track = { stop() { track.stopped = true; }, addEventListener() {} };
+  const track = { readyState: 'live', muted: false, stop() { track.stopped = true; track.readyState = 'ended'; }, addEventListener() {} };
   const rec = createRecorder({
     getUserMedia: async () => ({ getTracks: () => [track], getAudioTracks: () => [track] }),
     MediaRecorder: FakeMR,
@@ -70,23 +70,51 @@ test('stop ends part with duration excluding paused time', async () => {
   assert.equal(s.rec.state, 'idle');
 });
 
-test('going hidden mid-recording ends the part and sets interrupted', async () => {
+test('going hidden keeps recording (Safari can keep the mic with the screen locked)', async () => {
+  const s = setup();
+  await s.rec.start(0);
+  s.tick(30000);
+  await s.hide();
+  s.mr().emit('while locked');
+  assert.equal(s.rec.state, 'recording');
+  assert.equal(s.log.parts.length, 0);
+  assert.equal(s.log.interrupted, 0);
+});
+
+test('back with the mic still live: same part carries on', async () => {
+  const s = setup();
+  await s.rec.start(0);
+  s.tick(30000); await s.hide(); s.tick(60000); await s.show();
+  assert.equal(s.rec.state, 'recording');
+  assert.equal(s.log.interrupted, 0);
+  assert.equal(s.rec.elapsed(), 90);
+});
+
+test('back with a dead mic: part ends where the app left the screen, and is marked interrupted', async () => {
   const s = setup();
   await s.rec.start(0);
   s.mr().emit('a');
-  s.tick(30000);
-  await s.hide();
+  s.tick(30000); await s.hide(); s.tick(60000);
+  s.track.readyState = 'ended';
+  await s.show();
   assert.equal(s.rec.state, 'interrupted');
   assert.equal(s.log.interrupted, 1);
   assert.equal(s.log.parts[0].duration, 30);
-  assert.deepEqual(s.log.chunks.map(c => c.seq), [0, 1]);
+});
+
+test('back with a muted mic also counts as interrupted', async () => {
+  const s = setup();
+  await s.rec.start(0);
+  s.tick(10000); await s.hide(); s.track.muted = true; await s.show();
+  assert.equal(s.rec.state, 'interrupted');
 });
 
 test('start after interrupt creates a new part with the given offset', async () => {
   const s = setup();
   await s.rec.start(0);
   s.tick(30000);
-  await s.hide(); await s.show();
+  await s.hide(); s.track.readyState = 'ended'; await s.show();
+  s.track.readyState = 'live';
   await s.rec.start(30);
   s.tick(5000);
   await s.rec.stop();

@@ -24,7 +24,9 @@ export function createRecorder({
     try { await l?.release(); } catch { /* already released */ }
   }
 
-  function finishPart() {
+  // `endAt`: when the audio really stopped (the moment the app left the screen, if the mic died
+  // while away), so the next part's start time lines up with the recording.
+  function finishPart(endAt = null) {
     if (!rec) return Promise.resolve();
     const r = rec;
     return new Promise(resolve => {
@@ -36,23 +38,31 @@ export function createRecorder({
         onPartEnd({ ...part });
         resolve();
       };
-      if (state === 'recording') accumulated += now() - startedAt;
+      if (state === 'recording') accumulated += Math.max(0, (endAt ?? now()) - startedAt);
       state = 'stopping';
       r.stop();
     });
   }
 
-  async function interrupt() {
+  async function interrupt(endAt = null) {
     if (state !== 'recording' && state !== 'paused') return;
-    await finishPart();
+    await finishPart(endAt);
     await releaseLock();
     state = 'interrupted';
     onInterrupted();
   }
 
+  // Leaving the screen no longer stops the recording: Safari can keep the mic while locked.
+  // On return, if iOS took the mic away meanwhile, close the part where the app left.
+  let hiddenAt = null;
+  const micDead = () => rec?.state === 'inactive'
+    || (stream?.getAudioTracks?.() || []).some(t => t.readyState === 'ended' || t.muted);
   async function onVisibility() {
-    if (doc.visibilityState === 'hidden') return interrupt();
-    if (state === 'recording' || state === 'paused') await acquireLock();
+    if (doc.visibilityState === 'hidden') { if (state === 'recording') hiddenAt = now(); return; }
+    const leftAt = hiddenAt; hiddenAt = null;
+    if (state !== 'recording' && state !== 'paused') return;
+    if (micDead()) return interrupt(leftAt);
+    await acquireLock();
   }
   doc.addEventListener('visibilitychange', onVisibility);
 
@@ -68,7 +78,10 @@ export function createRecorder({
       if (state === 'recording' || state === 'paused') return;
       stream = await getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       // A phone call or Siri can grab the mic: treat it like an interruption.
-      stream.getAudioTracks?.().forEach(t => t.addEventListener?.('ended', () => interrupt()));
+      stream.getAudioTracks?.().forEach(t => {
+        t.addEventListener?.('ended', () => interrupt(hiddenAt));
+        t.addEventListener?.('mute', () => { if (doc.visibilityState === 'visible') interrupt(); });
+      });
       const mimeType = MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : 'audio/webm';
       rec = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: BITRATE });
       part = { id: crypto.randomUUID(), mimeType, startOffset: meetingTimeOffset, duration: 0 };

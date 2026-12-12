@@ -11,7 +11,9 @@ const GUIDE = [
   ['Record a meeting', 'waveform', [
     'On Meetings, tap the big red button, then tap it again on the next screen to start.',
     'The red waveform moves when the phone hears you. If it stays flat, check the microphone isn’t covered.',
-    'Keep the app open while recording. iPhone stops web apps from recording in the background or when the phone locks. The screen stays on by itself.',
+    'From the Home Screen icon: keep the app open while recording. iPhone stops Home Screen web apps from recording in the background or when the phone locks. The screen stays on by itself.',
+    'To record with the phone locked: open the app’s link in Safari (not the Home Screen icon) and record there. Safari can keep the microphone in the background. Do a short test first: record, lock the phone for a minute, unlock, stop, and play it back.',
+    'If iPhone does take the microphone away, the app keeps everything up to that point and offers Continue recording when you come back.',
     'Pause with the pause button. Tap the red square to stop and save.',
     'If the app was closed by accident, everything recorded so far is kept. Open Record again and tap Continue recording to carry on in the same meeting.',
     'If your phone asks for the microphone each time, open the site in Safari, tap aA › Website Settings › Microphone › Allow.',

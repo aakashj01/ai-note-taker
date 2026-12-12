@@ -77,7 +77,7 @@ test('no key shows settings prompt and does not call Gemini', async () => {
 
 test('record → stop → make notes shows summary, to-do and idea', async () => {
   await page.goto(base + '#/settings');
-  await page.getByText('App version 17').waitFor();
+  await page.getByText('App version 18').waitFor();
   await page.getByLabel('Gemini API key').fill('test-key');
   await page.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('link', { name: 'Back' }).click();
@@ -269,5 +269,5 @@ test('how to use page covers every feature', async () => {
     await page.getByText(topic, { exact: true }).first().waitFor();
   }
   await page.getByText('Record a meeting', { exact: true }).click();
-  await page.getByText(/Keep the app open while recording/).waitFor();
+  await page.getByText(/keep the app open while recording/i).waitFor();
 });

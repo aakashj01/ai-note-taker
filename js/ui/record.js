@@ -4,7 +4,11 @@ import { formatTime } from '../notes.js';
 import { recoverStuck } from '../process.js';
 import { h, header, icon, toast } from './dom.js';
 
-const KEEP_ON = 'Keep this screen open. It will stay on while you record.';
+// Home Screen web apps lose the mic in the background; a normal Safari tab may keep it.
+const STANDALONE = typeof navigator !== 'undefined' && (navigator.standalone || matchMedia?.('(display-mode: standalone)').matches);
+const KEEP_ON = STANDALONE
+  ? 'Keep this screen open: iPhone stops Home Screen apps from recording in the background. To record with the phone locked, open this page in Safari instead.'
+  : 'Recording in Safari: you can try locking the phone or switching apps, and it should keep recording. Check with a short test first.';
 const NO_LOCK = 'Your phone may lock itself and stop the recording. Set Settings › Display & Brightness › Auto-Lock to Never, or record in Voice Memos and import.';
 
 const offsetOf = m => m.parts.reduce((n, p) => Math.max(n, p.startOffset + p.duration), 0);
@@ -110,7 +114,7 @@ export async function renderRecord(root, continueId) {
     },
     onInterrupted: () => {
       wave.stop();
-      note('Recording paused because the app was closed, the phone locked, or a call took the microphone. Everything so far is saved.', true);
+      note('iPhone took the microphone away (app in the background, phone locked, or a call). Everything up to then is saved. Tap Continue recording to carry on.', true);
       draw();
     },
     onError: async err => {
